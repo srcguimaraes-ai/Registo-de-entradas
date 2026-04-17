@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="pt-pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registo de Colaboradores</title>
+    <style>
+        :root {
+            --cor-fundo: #f0f2f5;
+            --cor-primaria: #0056b3;
+            --cor-sucesso: #28a745;
+            --cor-texto: #333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--cor-fundo);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h2 { text-align: center; color: var(--cor-texto); margin-bottom: 20px; }
+
+        /* Formulário com três campos */
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input {
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--cor-primaria); }
+
+        button#add-btn {
+            background: var(--cor-primaria);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button#add-btn:active { background: #003d7a; }
+
+        /* Lista de Registos */
+        ul { list-style: none; padding: 0; }
+
+        li {
+            background: #fff;
+            border-bottom: 1px solid #eee;
+            padding: 15px 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .info {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            cursor: pointer;
+        }
+
+        .colaborador-nome {
+            font-size: 17px;
+            font-weight: bold;
+            color: #111;
+        }
+
+        .detalhes {
+            font-size: 13px;
+            color: #666;
+            margin-top: 4px;
+            line-height: 1.4;
+        }
+
+        .empresa-tag { color: var(--cor-primaria); font-weight: 600; }
+        .entrada-tag { color: #856404; background: #fff3cd; padding: 2px 5px; border-radius: 4px; font-size: 11px; }
+
+        /* Estado quando concluído/saída */
+        .completed { background-color: #fcfcfc; }
+        .completed .colaborador-nome { text-decoration: line-through; color: #bbb; }
+        .completed .detalhes { color: #ccc; }
+        .completed .entrada-tag { background: #eee; color: #999; }
+
+        .delete-btn {
+            color: #ff4d4d;
+            background: none;
+            border: none;
+            font-size: 20px;
+            padding: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📋 Registo de Colaboradores</h2>
+    
+    <div class="input-group">
+        <input type="text" id="nomeInput" placeholder="Nome do Colaborador">
+        <input type="text" id="empresaInput" placeholder="Empresa">
+        <input type="text" id="entradaInput" placeholder="Opção de Entrada (Setor, Motivo...)">
+        <button id="add-btn">Registar Entrada</button>
+    </div>
+
+    <ul id="listagem"></ul>
+</div>
+
+<script>
+    const nomeIn = document.getElementById('nomeInput');
+    const empresaIn = document.getElementById('empresaInput');
+    const entradaIn = document.getElementById('entradaInput');
+    const btn = document.getElementById('add-btn');
+    const listaUI = document.getElementById('listagem');
+
+    document.addEventListener('DOMContentLoaded', carregarDados);
+
+    function registar() {
+        const nome = nomeIn.value.trim();
+        const empresa = empresaIn.value.trim();
+        const entrada = entradaIn.value.trim();
+
+        if (!nome || !empresa || !entrada) {
+            alert("Por favor, preencha todos os campos.");
+            return;
+        }
+
+        const dataLocal = new Date().toLocaleString('pt-PT', { 
+            day: '2-digit', month: '2-digit', year: 'numeric', 
+            hour: '2-digit', minute: '2-digit' 
+        });
+
+        const novoRegisto = {
+            id: Date.now(),
+            nome,
+            empresa,
+            entrada,
+            data: dataLocal,
+            concluido: false
+        };
+
+        desenharItem(novoRegisto);
+        guardarLocalStorage(novoRegisto);
+
+        // Limpar campos
+        nomeIn.value = ''; empresaIn.value = ''; entradaIn.value = '';
+        nomeIn.focus();
+    }
+
+    function desenharItem(item) {
+        const li = document.createElement('li');
+        li.setAttribute('data-id', item.id);
+        if (item.concluido) li.classList.add('completed');
+
+        li.innerHTML = `
+            <div class="info">
+                <span class="colaborador-nome">${item.nome}</span>
+                <span class="detalhes">
+                    🏢 <span class="empresa-tag">${item.empresa}</span> | 
+                    <span class="entrada-tag">${item.entrada}</span><br>
+                    📅 ${item.data}
+                </span>
+            </div>
+            <button class="delete-btn">✕</button>
+        `;
+
+        // Marcar como resolvido/saída (fica riscado mas não apaga)
+        li.querySelector('.info').addEventListener('click', () => {
+            li.classList.toggle('completed');
+            atualizarStatus(item.id);
+        });
+
+        // Apagar permanentemente
+        li.querySelector('.delete-btn').addEventListener('click', () => {
+            if(confirm("Eliminar este registo permanentemente?")) {
+                li.remove();
+                eliminarDado(item.id);
+            }
+        });
+
+        listaUI.prepend(li);
+    }
+
+    // --- Lógica de Armazenamento ---
+    function guardarLocalStorage(item) {
+        let db = JSON.parse(localStorage.getItem('registo_colab') || '[]');
+        db.push(item);
+        localStorage.setItem('registo_colab', JSON.stringify(db));
+    }
+
+    function carregarDados() {
+        let db = JSON.parse(localStorage.getItem('registo_colab') || '[]');
+        db.forEach(desenharItem);
+    }
+
+    function eliminarDado(id) {
+        let db = JSON.parse(localStorage.getItem('registo_colab') || '[]');
+        db = db.filter(x => x.id !== id);
+        localStorage.setItem('registo_colab', JSON.stringify(db));
+    }
+
+    function atualizarStatus(id) {
+        let db = JSON.parse(localStorage.getItem('registo_colab') || '[]');
+        db = db.map(x => x.id === id ? {...x, concluido: !x.concluido} : x);
+        localStorage.setItem('registo_colab', JSON.stringify(db));
+    }
+
+    btn.addEventListener('click', registar);
+</script>
+
+</body>
+</html>
